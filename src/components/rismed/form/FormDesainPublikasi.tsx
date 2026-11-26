@@ -23,9 +23,11 @@ import { format } from "date-fns";
 interface FormDesainProps {
   form: UseFormReturn<DesainPublikasiFormValues>;
   step: "detail" | "aset" | "review";
+  repostOnly?: boolean;
 }
 
-export function FormDesainPublikasi({ form, step }: FormDesainProps) {
+export function FormDesainPublikasi({ form, step, repostOnly = false }: FormDesainProps) {
+  const availablePlatforms = repostOnly ? ["Repost"] : PLATFORM_OPTIONS;
   const {
     register,
     control,
@@ -60,7 +62,7 @@ export function FormDesainPublikasi({ form, step }: FormDesainProps) {
               Platform Publikasi (Semua Mirroring ke WAC, X/Twitter dan IGS)
             </Label>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-4 border rounded-md bg-secondary/20">
-              {PLATFORM_OPTIONS.map((platform) => (
+              {availablePlatforms.map((platform) => (
                 <div key={platform} className="flex items-center space-x-2">
                   <Controller
                     control={control}

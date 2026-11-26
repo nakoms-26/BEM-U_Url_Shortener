@@ -34,7 +34,11 @@ import { FormWebsite } from "./FormWebsite";
 import { FormBantuanTeknis } from "./FormBantuanTeknis";
 import { FormSurvey } from "./FormSurvey";
 import { SuccessMessage } from "./SuccessMessage";
-import { ChevronRight, ChevronLeft, Save } from "lucide-react";
+import { ChevronRight, ChevronLeft, Save, AlertTriangle, Calendar, Lock } from "lucide-react";
+import { getFormStatus } from "@/lib/rismed/actions/form-status";
+import { getRismedWrappedStats } from "@/lib/rismed/actions/wrapped-stats";
+import type { WrappedStatsData } from "@/lib/rismed/actions/wrapped-stats";
+import { RismedWrapped } from "./RismedWrapped";
 
 type FlowStep = "identity" | "menu" | "detail" | "aset" | "review";
 
@@ -48,14 +52,50 @@ interface SubmittedData {
   tanggal_publikasi?: string;
 }
 
-export function OrderForm() {
+export type RestrictedOrderMode = "shortlink" | "repost";
+
+interface OrderFormProps {
+  restrictedMode?: RestrictedOrderMode;
+  onBackToMenu?: () => void;
+}
+
+export function OrderForm({ restrictedMode, onBackToMenu }: OrderFormProps = {}) {
+  const initialMenu: MenuType | null =
+    restrictedMode === "shortlink"
+      ? "website"
+      : restrictedMode === "repost"
+        ? "desain_publikasi"
+        : null;
+
   const [currentStep, setCurrentStep] = React.useState<FlowStep>("identity");
-  const [selectedMenu, setSelectedMenu] = React.useState<MenuType | null>(null);
+  const [selectedMenu, setSelectedMenu] = React.useState<MenuType | null>(initialMenu);
   const [isSuccess, setIsSuccess] = React.useState(false);
   const [isLoading, setIsLoading] = React.useState(false);
   const [isNavigating, setIsNavigating] = React.useState(false);
   const [submittedData, setSubmittedData] =
     React.useState<SubmittedData | null>(null);
+  const [isFormClosed, setIsFormClosed] = React.useState(false);
+  const [isCheckingStatus, setIsCheckingStatus] = React.useState(!restrictedMode);
+  const [wrappedStats, setWrappedStats] = React.useState<WrappedStatsData | null>(null);
+
+  React.useEffect(() => {
+    if (restrictedMode) return;
+    async function checkStatus() {
+      try {
+        const res = await getFormStatus();
+        setIsFormClosed(!res.isOpen);
+        if (!res.isOpen) {
+          const stats = await getRismedWrappedStats();
+          setWrappedStats(stats);
+        }
+      } catch (e) {
+        console.error("Gagal memeriksa status formulir:", e);
+      } finally {
+        setIsCheckingStatus(false);
+      }
+    }
+    checkStatus();
+  }, [restrictedMode]);
 
   // Identity form (used for all menus)
   const identityForm = useForm<IdentityFormValues>({
@@ -72,7 +112,7 @@ export function OrderForm() {
     mode: "onChange",
     defaultValues: {
       menu_type: "desain_publikasi",
-      platform_publikasi: [],
+      platform_publikasi: restrictedMode === "repost" ? ["Repost"] : [],
       sudah_baca_sop: undefined,
     },
   });
@@ -82,7 +122,9 @@ export function OrderForm() {
     mode: "onChange",
     defaultValues: {
       menu_type: "website",
-      website_sub_type: undefined as unknown as "shortlink" | "laman_website" | "twibbon",
+      website_sub_type: (restrictedMode === "shortlink"
+        ? "shortlink"
+        : undefined) as unknown as "shortlink" | "laman_website" | "twibbon",
       format_twibbon: "gambar",
       sudah_baca_sop: undefined,
     },
@@ -150,6 +192,12 @@ export function OrderForm() {
 
   // Get steps based on selected menu
   const getSteps = (): FlowStep[] => {
+    if (restrictedMode === "shortlink") {
+      return ["identity", "detail", "review"];
+    }
+    if (restrictedMode === "repost") {
+      return ["identity", "detail", "aset", "review"];
+    }
     if (!selectedMenu) return ["identity", "menu"];
 
     switch (selectedMenu) {
@@ -257,7 +305,20 @@ export function OrderForm() {
 
     if (isValid) {
       if (currentStep === "identity") {
-        setCurrentStep("menu");
+        if (restrictedMode) {
+          syncIdentityToForm();
+          if (restrictedMode === "shortlink") {
+            websiteForm.setValue("website_sub_type", "shortlink");
+          } else if (restrictedMode === "repost") {
+            const currentPlatforms = desainForm.getValues("platform_publikasi");
+            if (!currentPlatforms || currentPlatforms.length === 0) {
+              desainForm.setValue("platform_publikasi", ["Repost"]);
+            }
+          }
+          setCurrentStep("detail");
+        } else {
+          setCurrentStep("menu");
+        }
       } else if (currentStep === "menu" && selectedMenu) {
         syncIdentityToForm();
         setCurrentStep("detail");
@@ -399,8 +460,16 @@ export function OrderForm() {
   const handleReset = () => {
     setIsSuccess(false);
     setCurrentStep("identity");
-    setSelectedMenu(null);
     setSubmittedData(null);
+    if (restrictedMode === "shortlink") {
+      setSelectedMenu("website");
+      websiteForm.setValue("website_sub_type", "shortlink");
+    } else if (restrictedMode === "repost") {
+      setSelectedMenu("desain_publikasi");
+      desainForm.setValue("platform_publikasi", ["Repost"]);
+    } else {
+      setSelectedMenu(null);
+    }
   };
 
   if (isSuccess) {
@@ -409,6 +478,18 @@ export function OrderForm() {
         onReset={handleReset}
         submittedData={submittedData || undefined}
       />
+    );
+  }
+
+  // Tampilan jika form ditutup: Spotify Wrapped Style (hanya jika tidak dalam restrictedMode)
+  if (!restrictedMode && !isCheckingStatus && isFormClosed) {
+    if (wrappedStats) {
+      return <RismedWrapped stats={wrappedStats} />;
+    }
+    return (
+      <div className="w-full flex justify-center py-12">
+        <div className="w-8 h-8 rounded-full border-2 border-violet-500 border-t-transparent animate-spin" />
+      </div>
     );
   }
 
@@ -426,9 +507,22 @@ export function OrderForm() {
       case "detail":
         switch (selectedMenu) {
           case "desain_publikasi":
-            return <FormDesainPublikasi form={desainForm} step="detail" />;
+            return (
+              <FormDesainPublikasi
+                form={desainForm}
+                step="detail"
+                repostOnly={restrictedMode === "repost"}
+              />
+            );
           case "website":
-            return <FormWebsite form={websiteForm} step="detail" onOrderShortlink={handleOrderShortlink} />;
+            return (
+              <FormWebsite
+                form={websiteForm}
+                step="detail"
+                onOrderShortlink={handleOrderShortlink}
+                shortlinkOnly={restrictedMode === "shortlink"}
+              />
+            );
           case "bantuan_teknis":
             return <FormBantuanTeknis form={bantuanTeknisForm} step="detail" />;
           case "survey":
@@ -464,6 +558,20 @@ export function OrderForm() {
       className="w-full max-w-3xl mx-auto p-4"
       onKeyDown={handleKeyDown}
     >
+      {onBackToMenu && (
+        <div className="mb-4">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onBackToMenu}
+            className="gap-1.5"
+          >
+            <ChevronLeft className="w-4 h-4" />
+            Kembali ke Pilihan Layanan
+          </Button>
+        </div>
+      )}
       <Card className="shadow-lg overflow-hidden border-t-4 border-t-primary">
         {/* Google Form-style Banner */}
         {/* <div className="relative w-full aspect-[4/1] overflow-hidden bg-muted">

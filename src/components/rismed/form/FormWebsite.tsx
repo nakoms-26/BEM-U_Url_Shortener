@@ -16,6 +16,7 @@ interface FormWebsiteProps {
     form: UseFormReturn<WebsiteFormValues>
     step: "detail" | "review"
     onOrderShortlink?: (values: WebsiteFormValues) => Promise<void>
+    shortlinkOnly?: boolean
 }
 
 const SUB_TYPE_OPTIONS: { id: WebsiteSubType; label: string; description: string; icon: typeof Link2 }[] = [
@@ -24,7 +25,7 @@ const SUB_TYPE_OPTIONS: { id: WebsiteSubType; label: string; description: string
     { id: "twibbon", label: "Twibbon", description: "Pemesanan platform twibbon", icon: ImageIcon },
 ]
 
-export function FormWebsite({ form, step, onOrderShortlink }: FormWebsiteProps) {
+export function FormWebsite({ form, step, onOrderShortlink, shortlinkOnly = false }: FormWebsiteProps) {
     const [shortlinkError, setShortlinkError] = useState<string | null>(null)
     const [isLoadingShortlink, setIsLoadingShortlink] = useState(false)
     const { register, formState: { errors }, getValues, setValue, watch, trigger } = form
@@ -79,12 +80,17 @@ export function FormWebsite({ form, step, onOrderShortlink }: FormWebsiteProps) 
         return (
             <div className="space-y-6 animate-in fade-in slide-in-from-right-4 duration-500">
                 <div className="space-y-4">
-                    <h2 className="text-xl font-semibold text-foreground">Pemesanan Laman Website</h2>
+                    <h2 className="text-xl font-semibold text-foreground">
+                        {shortlinkOnly ? "Pemesanan Shortlink" : "Pemesanan Laman Website"}
+                    </h2>
                     <p className="text-muted-foreground text-sm">
-                        Pilih jenis pemesanan website yang Anda butuhkan
+                        {shortlinkOnly
+                            ? "Lengkapi tujuan pemesanan shortlink Anda di bawah ini"
+                            : "Pilih jenis pemesanan website yang Anda butuhkan"}
                     </p>
 
                     {/* Sub-type selector cards */}
+                    {!shortlinkOnly && (
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         {SUB_TYPE_OPTIONS.map((option) => {
                             const Icon = option.icon
@@ -116,6 +122,7 @@ export function FormWebsite({ form, step, onOrderShortlink }: FormWebsiteProps) 
                             )
                         })}
                     </div>
+                    )}
 
                     {/* Shortlink form */}
                     {selectedSubType === "shortlink" && (

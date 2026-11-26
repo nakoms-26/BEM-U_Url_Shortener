@@ -169,6 +169,29 @@ export async function getOrders(): Promise<{ data: Order[] | null; error: string
 // Create new order from client form
 export async function createOrder(data: Record<string, unknown>): Promise<{ success: boolean; data?: Order; error?: string }> {
   try {
+    // Validasi penutupan formulir
+    const { getFormStatus } = await import("./form-status");
+    const statusResult = await getFormStatus();
+    if (!statusResult.isOpen) {
+      const isShortlinkOrder =
+        data.menu_type === "website" && data.website_sub_type === "shortlink";
+      const platforms = Array.isArray(data.platform_publikasi)
+        ? (data.platform_publikasi as unknown[]).map((p) => String(p))
+        : [];
+      const isRepostOnlyOrder =
+        data.menu_type === "desain_publikasi" &&
+        platforms.length === 1 &&
+        platforms[0] === "Repost";
+
+      if (!isShortlinkOrder && !isRepostOnlyOrder) {
+        return {
+          success: false,
+          error:
+            "Formulir Pemesanan Rismed telah ditutup. Hanya pesanan Shortlink dan Repost Konten yang masih dibuka.",
+        };
+      }
+    }
+
     const dbData: Record<string, unknown> = {
       nama: String(data.nama || ""),
       kementerian: String(data.kementerian || ""),

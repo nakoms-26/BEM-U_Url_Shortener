@@ -68,6 +68,7 @@ import { BantuanTeknisTable } from "./tables/BantuanTeknisTable";
 import { SurveyTable } from "./tables/SurveyTable";
 import { AdminStatistics } from "./AdminStatistics";
 import { PJManagement } from "./pj/PJManagement";
+import { FormStatusToggle } from "./FormStatusToggle";
 
 const MenuIcon = ({
   icon,
@@ -490,6 +491,7 @@ export function AdminDashboard() {
 
   return (
     <div className="space-y-6">
+      <FormStatusToggle />
       <Tabs
         defaultValue="desain_publikasi"
         value={activeTab}

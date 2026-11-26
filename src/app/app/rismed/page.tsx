@@ -1,6 +1,22 @@
+import { getFormStatus } from "@/lib/rismed/actions/form-status";
+import { getRismedWrappedStats } from "@/lib/rismed/actions/wrapped-stats";
+import { ClosedFormPortal } from "@/components/rismed/form/ClosedFormPortal";
 import { OrderForm } from "@/components/rismed/form/OrderForm";
 
-export default function RismedOrderPage() {
+export const dynamic = "force-dynamic";
+
+export default async function RismedOrderPage() {
+  const status = await getFormStatus();
+
+  if (!status.isOpen) {
+    const stats = await getRismedWrappedStats();
+    return (
+      <div className="w-full flex flex-col items-center">
+        <ClosedFormPortal stats={stats} />
+      </div>
+    );
+  }
+
   return (
     <div className="w-full flex flex-col items-center">
       <div className="w-full max-w-2xl mx-auto text-center mb-6 space-y-2">
